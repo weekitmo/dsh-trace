@@ -1,0 +1,11 @@
+node_modules/
+lib/
+*.tgz
+.DS_Store
+coverage/
+
+.env
+.env.*
+!.env.example
+
+.oh-my-memory

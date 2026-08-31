@@ -1,0 +1,104 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+
+.rowText {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 24px;
+}
+
+.title {
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+  letter-spacing: 0;
+}
+
+.desc,
+.error,
+.validation {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+.desc { color: var(--dsw-alias-label-tertiary); }
+.error,
+.validation { color: var(--dsw-alias-state-error-primary); }
+
+.control {
+  width: min(100%, 390px);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--dsw-specific-selector);
+}
+
+.presets button {
+  min-width: 76px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--dsw-alias-label-tertiary);
+  background: transparent;
+  font: var(--dsw-font-xxs-12);
+  cursor: pointer;
+}
+
+.presets button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.presets .selected { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); box-shadow: var(--dsw-shadow-lv2); }
+.presets button:disabled { cursor: default; opacity: .55; }
+
+.custom {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 86px auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.custom input { min-width: 0; }
+.custom select {
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 6px;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  font: var(--dsw-font-xxs-12);
+}
+.custom select:disabled { opacity: .55; }
+.validation { width: 100%; text-align: right; }
+
+@media (max-width: 760px) {
+  .row { align-items: stretch; flex-direction: column; gap: 12px; }
+  .rowText { padding-right: 0; }
+  .control { width: 100%; align-items: stretch; }
+  .presets button { min-width: 0; padding: 0 6px; }
+}
+
+@media (max-width: 420px) {
+  .custom { grid-template-columns: minmax(70px, 1fr) 80px; }
+  .custom button { grid-column: 1 / -1; width: 100%; }
+}
