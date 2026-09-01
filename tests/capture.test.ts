@@ -24,7 +24,7 @@ test('captures only scoped LLM fetches and separates concurrent contexts', async
   try {
     await fetch('https://trace.example/unscoped')
     const call = (sessionId: string, token: string) => drain(capture.wrapStream({
-      provider: 'deepseek', model: 'chat', sessionId,
+      provider: 'deepseek', model: 'chat', workspaceId: `workspace-${sessionId}`, sessionId,
     }, () => (async function* () {
       const response = await fetch(`https://trace.example/${sessionId}?api_key=${token}`, {
         method: 'POST',
@@ -39,6 +39,10 @@ test('captures only scoped LLM fetches and separates concurrent contexts', async
 
     assert.equal(records.length, 2)
     assert.deepEqual(new Set(records.map(record => record.sessionId)), new Set(['session-a', 'session-b']))
+    assert.deepEqual(
+      new Set(records.map(record => record.workspaceId)),
+      new Set(['workspace-session-a', 'workspace-session-b']),
+    )
     for (const record of records) {
       assert.equal(record.attempt, 1)
       assert.equal(record.requestHeaders.authorization, '[REDACTED]')

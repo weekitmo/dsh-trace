@@ -19,6 +19,7 @@ export interface LlmFetchCaptureOptions {
 export interface LlmStreamTrace {
   readonly provider: string
   readonly model: string
+  readonly workspaceId?: string
   readonly sessionId?: string
   readonly purpose?: string
 }
@@ -180,6 +181,7 @@ export function installLlmFetchCapture(
           durationMs: Math.max(0, completedAt - startedAt),
           provider: context.provider,
           model: context.model,
+          ...context.workspaceId === undefined ? {} : { workspaceId: context.workspaceId },
           ...context.sessionId === undefined ? {} : { sessionId: context.sessionId },
           ...context.purpose === undefined ? {} : { purpose: context.purpose },
           method: request.method,
@@ -211,6 +213,7 @@ export function installLlmFetchCapture(
         durationMs: Math.max(0, completedAt - startedAt),
         provider: context.provider,
         model: context.model,
+        ...context.workspaceId === undefined ? {} : { workspaceId: context.workspaceId },
         ...context.sessionId === undefined ? {} : { sessionId: context.sessionId },
         ...context.purpose === undefined ? {} : { purpose: context.purpose },
         method: request.method,
@@ -239,6 +242,7 @@ export function installLlmFetchCapture(
         logicalRequestId: createId(),
         provider: trace.provider,
         model: trace.model,
+        ...trace.workspaceId === undefined ? {} : { workspaceId: trace.workspaceId },
         ...trace.sessionId === undefined ? {} : { sessionId: trace.sessionId },
         ...trace.purpose === undefined ? {} : { purpose: trace.purpose },
         nextAttempt: 0,

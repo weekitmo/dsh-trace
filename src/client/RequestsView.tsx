@@ -248,7 +248,8 @@ function RequestDetail({ record, loading, t, onBack }: {
   )
 }
 
-function ClearDialog({ client, t, onClose, onCleared }: {
+function ClearDialog({ sessionId, client, t, onClose, onCleared }: {
+  sessionId: string
   client: TraceClient
   t: T
   onClose: () => void
@@ -260,7 +261,7 @@ function ClearDialog({ client, t, onClose, onCleared }: {
     setBusy(true)
     setFailure(undefined)
     try {
-      await client.clear()
+      await client.clear(sessionId)
       onCleared()
     } catch (error) {
       setFailure(error instanceof Error ? error.message : String(error))
@@ -309,7 +310,7 @@ export function RequestsView({ sessionId, client, t }: RequestsViewProps): React
       setFailure(undefined)
       setSelectedId(current => current !== undefined && result.requests.some(request => request.id === current)
         ? current
-        : result.requests[0]?.id)
+        : undefined)
     } catch (error) {
       if (signal?.aborted === true) return
       setFailure(error instanceof Error ? error.message : String(error))
@@ -324,6 +325,7 @@ export function RequestsView({ sessionId, client, t }: RequestsViewProps): React
     setRequests([])
     setSelectedId(undefined)
     setDetail(undefined)
+    setClearOpen(false)
     void load(controller.signal)
     return () => { controller.abort() }
   }, [client, sessionId])
@@ -341,12 +343,12 @@ export function RequestsView({ sessionId, client, t }: RequestsViewProps): React
     }
     const controller = new AbortController()
     setDetailLoading(true)
-    void client.get(selectedId, controller.signal).then(
+    void client.get(String(sessionId), selectedId, controller.signal).then(
       record => { if (!controller.signal.aborted) setDetail(record) },
       error => { if (!controller.signal.aborted) setFailure(error instanceof Error ? error.message : String(error)) },
     ).finally(() => { if (!controller.signal.aborted) setDetailLoading(false) })
     return () => { controller.abort() }
-  }, [client, selectedId])
+  }, [client, selectedId, sessionId])
 
   const loadMore = async (): Promise<void> => {
     const last = requests.at(-1)
@@ -373,7 +375,10 @@ export function RequestsView({ sessionId, client, t }: RequestsViewProps): React
   }
 
   return (
-    <div className={`${styles.root} ${selectedId === undefined ? '' : styles.detailOpen}`}>
+    <div
+      className={`${styles.root} ${selectedId === undefined ? '' : styles.detailOpen}`}
+      data-conversation-composer-overlay=""
+    >
       <aside className={styles.listPane}>
         <div className={styles.pageHeader}>
           <h2>{t('requests.title')}</h2>
@@ -418,6 +423,7 @@ export function RequestsView({ sessionId, client, t }: RequestsViewProps): React
                 <span className={styles.rowMeta}>
                   <span>{request.provider} / {request.model}</span>
                   <span>{t('requests.duration', { duration: request.durationMs })}</span>
+                  <span>{t('requests.retainedUntil', { time: dateTime(request.expiresAt) })}</span>
                   {request.attempt > 1 && <span>{t('requests.attempt', { attempt: request.attempt })}</span>}
                   {request.truncated && <span className={styles.warnText}>{t('requests.truncated')}</span>}
                 </span>
@@ -434,7 +440,7 @@ export function RequestsView({ sessionId, client, t }: RequestsViewProps): React
       <main className={styles.detailPane}>
         <RequestDetail record={selected?.id === detail?.id ? detail : undefined} loading={detailLoading} t={t} onBack={() => { setSelectedId(undefined) }} />
       </main>
-      {clearOpen && <ClearDialog client={client} t={t} onClose={() => { setClearOpen(false) }} onCleared={cleared} />}
+      {clearOpen && <ClearDialog sessionId={String(sessionId)} client={client} t={t} onClose={() => { setClearOpen(false) }} onCleared={cleared} />}
     </div>
   )
 }

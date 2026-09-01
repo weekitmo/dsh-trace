@@ -1,5 +1,5 @@
 import type { ConnectionRpcResult } from '@deepseek-ai/dsh-client-connection'
-import type { TraceJsonlStore } from './store.ts'
+import type { TraceSqliteStore } from './store.ts'
 
 const MAX_PAGE_SIZE = 200
 
@@ -18,9 +18,10 @@ function object(value: unknown): Record<string, unknown> | undefined {
 }
 
 export async function handleTraceRpc(
-  store: TraceJsonlStore,
+  store: TraceSqliteStore,
   endpoint: string,
   payload: unknown,
+  resolveWorkspaceId: (sessionId: string) => string | undefined = () => undefined,
 ): Promise<ConnectionRpcResult<unknown>> {
   const body = object(payload)
   if (endpoint === 'requests.list') {
@@ -28,7 +29,7 @@ export async function handleTraceRpc(
     const sessionId = body['sessionId']
     const before = body['before']
     const rawLimit = body['limit'] ?? 80
-    if (sessionId !== undefined && (typeof sessionId !== 'string' || sessionId.length === 0)) {
+    if (typeof sessionId !== 'string' || sessionId.length === 0) {
       return fail('dsh-trace/invalid-request', 'sessionId must be a non-empty string')
     }
     const cursor = object(before)
@@ -44,27 +45,45 @@ export async function handleTraceRpc(
     if (typeof rawLimit !== 'number' || !Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > MAX_PAGE_SIZE) {
       return fail('dsh-trace/invalid-request', `limit must be an integer from 1 through ${String(MAX_PAGE_SIZE)}`)
     }
+    const workspaceId = resolveWorkspaceId(sessionId)
     return ok(await store.list({
+      sessionId,
       limit: rawLimit,
-      ...sessionId === undefined ? {} : { sessionId },
+      ...workspaceId === undefined ? {} : { workspaceId },
       ...cursor === undefined ? {} : { before: { startedAt: cursor['startedAt'] as number, id: cursor['id'] as string } },
     }))
   }
   if (endpoint === 'requests.get') {
     const id = body?.['id']
+    const sessionId = body?.['sessionId']
     if (typeof id !== 'string' || id.length === 0) {
       return fail('dsh-trace/invalid-request', 'id must be a non-empty string')
     }
-    const record = await store.get(id)
+    if (typeof sessionId !== 'string' || sessionId.length === 0) {
+      return fail('dsh-trace/invalid-request', 'sessionId must be a non-empty string')
+    }
+    const workspaceId = resolveWorkspaceId(sessionId)
+    const record = await store.get(id, {
+      sessionId,
+      ...workspaceId === undefined ? {} : { workspaceId },
+    })
     return record === undefined
-      ? fail('dsh-trace/not-found', `request ${JSON.stringify(id)} was not found`)
+      ? fail('dsh-trace/not-found', `request ${JSON.stringify(id)} was not found in this session`)
       : ok(record)
   }
   if (endpoint === 'requests.clear') {
+    const sessionId = body?.['sessionId']
     if (body?.['confirm'] !== true) {
       return fail('dsh-trace/invalid-request', 'clear requires confirm: true')
     }
-    await store.clear()
+    if (typeof sessionId !== 'string' || sessionId.length === 0) {
+      return fail('dsh-trace/invalid-request', 'sessionId must be a non-empty string')
+    }
+    const workspaceId = resolveWorkspaceId(sessionId)
+    await store.clear({
+      sessionId,
+      ...workspaceId === undefined ? {} : { workspaceId },
+    })
     return ok({ cleared: true })
   }
   return fail('dsh-trace/not-found', `unknown endpoint ${JSON.stringify(endpoint)}`)

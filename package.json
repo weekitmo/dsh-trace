@@ -1,6 +1,6 @@
 {
   "name": "dsh-trace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A DeepSeek Harness Web plugin for inspecting redacted LLM HTTP request and response traces.",
   "private": true,
   "type": "module",

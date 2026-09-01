@@ -4,6 +4,8 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(300px, 36%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
   font-family: var(--dsw-font-family);
@@ -14,6 +16,7 @@
 .detail {
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 .listPane {
@@ -23,7 +26,7 @@
   background: var(--dsw-alias-bg-layer-1);
 }
 
-.detailPane { background: var(--dsw-alias-bg-base); }
+.detailPane { height: 100%; background: var(--dsw-alias-bg-base); }
 
 .pageHeader,
 .detailHeader {
@@ -87,7 +90,14 @@
   font: var(--dsw-font-xxs-12);
 }
 
-.requestList { min-height: 0; overflow: auto; }
+.requestList {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(var(--dsh-composer-height, 152px) + 16px);
+  box-sizing: border-box;
+}
 .requestRow {
   width: 100%;
   min-height: 104px;
@@ -132,7 +142,14 @@
 .detailTitle strong { font: var(--dsw-font-xs-strong-13); }
 .detailTitle code { overflow: hidden; color: var(--dsw-alias-label-tertiary); text-overflow: ellipsis; white-space: nowrap; font: var(--dsw-font-xxxs-11); }
 .method { color: var(--dsw-alias-brand-primary); font: var(--dsw-font-xxxs-11); }
-.detailScroll { min-height: 0; overflow: auto; }
+.detailScroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(var(--dsh-composer-height, 152px) + 16px);
+  box-sizing: border-box;
+}
 
 .detailViewBar {
   position: sticky;
@@ -246,6 +263,23 @@
   font: var(--dsw-font-xxxs-11);
 }
 
+.requestContextGroup { border-bottom: 1px solid var(--dsw-alias-border-subtle); }
+.requestContextSummary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+.requestContextSummary::-webkit-details-marker { display: none; }
+.requestContextSummary::after { content: '›'; margin-left: auto; transform: rotate(90deg); color: var(--dsw-alias-label-tertiary); font-size: 18px; }
+.requestContextGroup[open] > .requestContextSummary::after { transform: rotate(-90deg); }
+.requestContextSummary:hover { color: var(--dsw-alias-label-primary); }
+.requestContextSummary strong { font: var(--dsw-font-xxs-12); }
+.requestContextSummary span { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); }
+.requestContextBody { padding-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
 .messageGroup { display: flex; flex-direction: column; gap: 10px; }
 .phaseLabel { height: 44px; display: flex; align-items: center; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); }
 .phaseLabel::before,

@@ -175,10 +175,15 @@ export function ConversationPreview({ conversation, t }: {
         </details>
       )}
       {request.length > 0 && (
-        <section className={styles.messageGroup}>
-          <div className={styles.phaseLabel}><span>{t('requests.requestContext')}</span></div>
-          {request.map(message => <Message key={message.index} message={message} expanded={expanded} t={t} />)}
-        </section>
+        <details className={styles.requestContextGroup}>
+          <summary className={styles.requestContextSummary}>
+            <strong>{t('requests.requestContext')}</strong>
+            <span>{request.length}</span>
+          </summary>
+          <div className={styles.requestContextBody}>
+            {request.map(message => <Message key={message.index} message={message} expanded={expanded} t={t} />)}
+          </div>
+        </details>
       )}
       <section className={styles.messageGroup}>
         <div className={styles.phaseLabel}><span>{t('requests.modelResponse')}</span></div>

@@ -7,10 +7,18 @@ import type {} from '@deepseek-ai/dsh-settings'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { installLlmFetchCapture } from './trace/capture.ts'
 import { handleTraceRpc } from './trace/rpc.ts'
-import { TraceJsonlStore } from './trace/store.ts'
+import { TraceSqliteStore } from './trace/store.ts'
+
+// The target Web profile provides this Host service, but its package is not
+// published at the plugin's pinned DSH version. Keep the consumed face local.
+interface TraceHostContext extends Context {
+  readonly workspaceRegistry: {
+    list(): Array<{ readonly id: string; readonly sessionIds: readonly string[] }>
+  }
+}
 
 export const name = 'dsh-trace'
-export const inject = ['connection', 'llm']
+export const inject = ['connection', 'llm', 'workspaceRegistry']
 
 const HOUR_MS = 60 * 60 * 1000
 const CLEANUP_INTERVAL_MS = HOUR_MS
@@ -64,11 +72,15 @@ function resolveConfig(config: Config): ResolvedConfig {
   }
 }
 
-export function apply(ctx: Context, config: Config = {}): void {
+export function apply(ctx: TraceHostContext, config: Config = {}): void {
   const resolved = resolveConfig(config)
   const logger = ctx.logger(name)
   let retention = (): number => resolved.retentionHours
-  let activeStore: TraceJsonlStore | undefined
+  let activeStore: TraceSqliteStore | undefined
+
+  const workspaceIdForSession = (sessionId: string): string | undefined => (
+    ctx.workspaceRegistry.list().find(workspace => workspace.sessionIds.includes(sessionId))?.id
+  )
 
   ctx.inject(['settings'], (settingsCtx) => {
     settingsCtx.settings.installSection(ctx, name, z.object({
@@ -86,11 +98,14 @@ export function apply(ctx: Context, config: Config = {}): void {
   })
 
   ctx.effect(async () => {
-    const store = new TraceJsonlStore({
-      path: join(resolveDshHome(), name, 'requests.jsonl'),
+    const traceDirectory = join(resolveDshHome(), name)
+    const store = new TraceSqliteStore({
+      path: join(traceDirectory, 'requests.sqlite'),
+      legacyJsonlPath: join(traceDirectory, 'requests.jsonl'),
       retentionMs: retention() * HOUR_MS,
       maxRecords: resolved.maxRecords,
       maxStorageBytes: resolved.maxStorageBytes,
+      resolveWorkspaceId: workspaceIdForSession,
     })
     await store.initialize()
     activeStore = store
@@ -107,17 +122,23 @@ export function apply(ctx: Context, config: Config = {}): void {
       onError: error => logger.warn('request trace persistence failed: %s', error),
     })
     const removeRpc = ctx.connection.rpc.handle('/dsh-trace', (endpoint, payload) => (
-      handleTraceRpc(store, endpoint, payload)
+      handleTraceRpc(store, endpoint, payload, workspaceIdForSession)
     ))
     const removeLlmListener = ctx.on('llm/stream', (
       options: GenerateOptions,
       next: () => AsyncIterable<StreamChunk>,
-    ): AsyncIterable<StreamChunk> => capture.wrapStream({
-      provider: options.provider,
-      model: options.model,
-      ...options.sessionId === undefined ? {} : { sessionId: String(options.sessionId) },
-      ...options.purpose === undefined ? {} : { purpose: options.purpose },
-    }, next), { global: true, prepend: true })
+    ): AsyncIterable<StreamChunk> => {
+      if (options.sessionId === undefined) return next()
+      const sessionId = String(options.sessionId)
+      const workspaceId = workspaceIdForSession(sessionId)
+      return capture.wrapStream({
+        provider: options.provider,
+        model: options.model,
+        ...workspaceId === undefined ? {} : { workspaceId },
+        sessionId,
+        ...options.purpose === undefined ? {} : { purpose: options.purpose },
+      }, next)
+    }, { global: true, prepend: true })
 
     return async () => {
       activeStore = undefined
@@ -125,7 +146,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       await removeRpc()
       await removeLlmListener()
       await capture.stop()
-      await store.flush()
+      await store.close()
     }
   }, 'dsh-trace lifecycle')
 }

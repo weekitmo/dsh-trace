@@ -21,6 +21,7 @@ export interface TraceRequestRecord {
   readonly durationMs: number
   readonly provider: string
   readonly model: string
+  readonly workspaceId?: string
   readonly sessionId?: string
   readonly purpose?: string
   readonly method: string
@@ -42,9 +43,11 @@ export interface TraceRequestSummary {
   readonly attempt: number
   readonly startedAt: number
   readonly completedAt: number
+  readonly expiresAt: number
   readonly durationMs: number
   readonly provider: string
   readonly model: string
+  readonly workspaceId?: string
   readonly sessionId?: string
   readonly purpose?: string
   readonly method: string
@@ -55,8 +58,12 @@ export interface TraceRequestSummary {
   readonly truncated: boolean
 }
 
-export interface TraceListQuery {
-  readonly sessionId?: string
+export interface TraceScope {
+  readonly workspaceId?: string
+  readonly sessionId: string
+}
+
+export interface TraceListQuery extends TraceScope {
   readonly limit: number
   readonly before?: TraceListCursor
 }
@@ -75,12 +82,13 @@ export interface LlmTraceContext {
   readonly logicalRequestId: string
   readonly provider: string
   readonly model: string
+  readonly workspaceId?: string
   readonly sessionId?: string
   readonly purpose?: string
   nextAttempt: number
 }
 
-export function requestSummary(record: TraceRequestRecord): TraceRequestSummary {
+export function requestSummary(record: TraceRequestRecord): Omit<TraceRequestSummary, 'expiresAt'> {
   return {
     id: record.id,
     logicalRequestId: record.logicalRequestId,
@@ -90,6 +98,7 @@ export function requestSummary(record: TraceRequestRecord): TraceRequestSummary 
     durationMs: record.durationMs,
     provider: record.provider,
     model: record.model,
+    ...record.workspaceId === undefined ? {} : { workspaceId: record.workspaceId },
     ...record.sessionId === undefined ? {} : { sessionId: record.sessionId },
     ...record.purpose === undefined ? {} : { purpose: record.purpose },
     method: record.method,

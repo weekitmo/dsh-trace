@@ -7,8 +7,8 @@ import type {
 
 export interface TraceClient {
   list(sessionId: string, before?: TraceListCursor, signal?: AbortSignal): Promise<TraceListResult>
-  get(id: string, signal?: AbortSignal): Promise<TraceRequestRecord>
-  clear(signal?: AbortSignal): Promise<void>
+  get(sessionId: string, id: string, signal?: AbortSignal): Promise<TraceRequestRecord>
+  clear(sessionId: string, signal?: AbortSignal): Promise<void>
 }
 
 function object(value: unknown): Record<string, unknown> | undefined {
@@ -39,6 +39,7 @@ export function parseTraceListResult(value: unknown): TraceListResult {
       || !Number.isSafeInteger(row['attempt'])
       || !finiteNumber(row['startedAt'])
       || !finiteNumber(row['completedAt'])
+      || !finiteNumber(row['expiresAt'])
       || !finiteNumber(row['durationMs'])
       || typeof row['provider'] !== 'string'
       || typeof row['model'] !== 'string'
@@ -83,13 +84,13 @@ export function createTraceClient(ctx: Context): TraceClient {
       }, signal)
       return parseTraceListResult(rpcValue(result))
     },
-    async get(id, signal) {
+    async get(sessionId, id, signal) {
       return parseTraceRequestRecord(rpcValue(
-        await connection.rpc.call('/dsh-trace', 'requests.get', { id }, signal),
+        await connection.rpc.call('/dsh-trace', 'requests.get', { sessionId, id }, signal),
       ))
     },
-    async clear(signal) {
-      rpcValue(await connection.rpc.call('/dsh-trace', 'requests.clear', { confirm: true }, signal))
+    async clear(sessionId, signal) {
+      rpcValue(await connection.rpc.call('/dsh-trace', 'requests.clear', { sessionId, confirm: true }, signal))
     },
   }
 }

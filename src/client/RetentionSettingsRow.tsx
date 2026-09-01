@@ -1,7 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-locale/client'
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  Button,
+  IconChevronDownOutline14,
+  Input,
+  Menu,
+} from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SettingsScope } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import {
@@ -13,6 +18,7 @@ import {
 import styles from './RetentionSettingsRow.module.css'
 
 type T = TranslateNS<'dsh.trace'>
+type RetentionMode = '24' | '72' | '168' | 'custom'
 
 export interface RetentionSettingsRowInjected {
   readonly scope: SettingsScope<RetentionSettings>
@@ -27,14 +33,23 @@ function presetLabel(hours: number, t: T): string {
   return t('settings.retention7d')
 }
 
+function modeOf(hours: number | undefined): RetentionMode {
+  if (hours !== undefined && RETENTION_PRESETS.includes(hours as typeof RETENTION_PRESETS[number])) {
+    return String(hours) as RetentionMode
+  }
+  return 'custom'
+}
+
 export function RetentionSettingsRow({ scope, t }: RetentionSettingsRowProps): ReactNode {
   const snapshot = useSyncExternalStore(
     listener => scope.subscribe(listener),
     () => scope.getSnapshot(),
   )
   const current = snapshot.value?.retentionHours
+  const [mode, setMode] = useState<RetentionMode>(() => modeOf(current))
   const [custom, setCustom] = useState('')
   const [unit, setUnit] = useState<RetentionUnit>('hours')
+  const [unitOpen, setUnitOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string>()
   const [touched, setTouched] = useState(false)
@@ -42,7 +57,9 @@ export function RetentionSettingsRow({ scope, t }: RetentionSettingsRowProps): R
   const busy = saving || snapshot.status === 'loading'
 
   useEffect(() => {
-    if (current === undefined || RETENTION_PRESETS.includes(current as typeof RETENTION_PRESETS[number])) return
+    const nextMode = modeOf(current)
+    setMode(nextMode)
+    if (current === undefined || nextMode !== 'custom') return
     setCustom(String(current))
     setUnit('hours')
   }, [current])
@@ -57,70 +74,107 @@ export function RetentionSettingsRow({ scope, t }: RetentionSettingsRowProps): R
       await scope.set('retentionHours', hours)
       setTouched(false)
     } catch (error) {
+      setMode(modeOf(current))
       setFailure(error instanceof Error ? error.message : String(error))
     } finally {
       setSaving(false)
     }
   }
 
+  const choosePreset = (hours: number): void => {
+    setMode(String(hours) as RetentionMode)
+    void save(hours)
+  }
+  const unitLabel = unit === 'hours' ? t('settings.retentionHours') : t('settings.retentionDays')
+
   return (
     <div className={styles.row}>
       <div className={styles.rowText}>
         <div className={styles.title}>{t('settings.retentionTitle')}</div>
-        <div className={styles.desc}>{t('settings.retentionDescription')}</div>
         {failure !== undefined && <div className={styles.error} role="alert">{failure}</div>}
       </div>
       <div className={styles.control}>
-        <div className={styles.presets}>
+        <div className={styles.presets} role="group" aria-label={t('settings.retentionTitle')}>
           {RETENTION_PRESETS.map(hours => (
             <button
               key={hours}
               type="button"
-              className={current === hours ? styles.selected : undefined}
-              aria-pressed={current === hours}
+              className={mode === String(hours) ? styles.selected : undefined}
+              aria-pressed={mode === String(hours)}
               disabled={busy || !snapshot.writable}
-              onClick={() => { void save(hours) }}
+              onClick={() => { choosePreset(hours) }}
             >
               {presetLabel(hours, t)}
             </button>
           ))}
-        </div>
-        <div className={styles.custom}>
-          <Input
-            type="number"
-            min="1"
-            step="1"
-            value={custom}
-            placeholder={t('settings.retentionCustom')}
-            aria-label={t('settings.retentionCustom')}
+          <button
+            type="button"
+            className={mode === 'custom' ? styles.selected : undefined}
+            aria-pressed={mode === 'custom'}
             disabled={busy || !snapshot.writable}
-            onChange={(event) => {
-              setCustom(event.target.value)
-              setTouched(true)
-            }}
-          />
-          <select
-            value={unit}
-            aria-label={t('settings.retentionUnit')}
-            disabled={busy || !snapshot.writable}
-            onChange={(event) => {
-              setUnit(event.target.value as RetentionUnit)
-              setTouched(true)
-            }}
+            onClick={() => { setMode('custom') }}
           >
-            <option value="hours">{t('settings.retentionHours')}</option>
-            <option value="days">{t('settings.retentionDays')}</option>
-          </select>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !snapshot.writable || customHours === undefined || customHours === current}
-            onClick={() => { if (customHours !== undefined) void save(customHours) }}
-          >
-            {saving ? t('settings.retentionSaving') : t('settings.retentionApply')}
-          </Button>
+            {t('settings.retentionCustom')}
+          </button>
         </div>
-        {touched && customHours === undefined && <span className={styles.validation}>{t('settings.retentionInvalid')}</span>}
+        {mode === 'custom' && (
+          <div className={styles.customArea}>
+            <div className={styles.custom}>
+              <Input
+                type="number"
+                min="1"
+                step="1"
+                value={custom}
+                placeholder={t('settings.retentionCustomValue')}
+                aria-label={t('settings.retentionCustomValue')}
+                disabled={busy || !snapshot.writable}
+                onChange={(event) => {
+                  setCustom(event.target.value)
+                  setTouched(true)
+                }}
+              />
+              <Menu
+                open={unitOpen}
+                onClose={() => { setUnitOpen(false) }}
+                items={[
+                  { id: 'hours', label: t('settings.retentionHours') },
+                  { id: 'days', label: t('settings.retentionDays') },
+                ]}
+                selectedId={unit}
+                onSelect={(id) => {
+                  setUnit(id as RetentionUnit)
+                  setTouched(true)
+                  setUnitOpen(false)
+                }}
+                align="end"
+                portal
+                anchor={(
+                  <button
+                    type="button"
+                    className={styles.unitSelector}
+                    aria-label={t('settings.retentionUnit')}
+                    aria-haspopup="menu"
+                    aria-expanded={unitOpen}
+                    disabled={busy || !snapshot.writable}
+                    onClick={() => { setUnitOpen(open => !open) }}
+                  >
+                    <span>{unitLabel}</span>
+                    <IconChevronDownOutline14 />
+                  </button>
+                )}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !snapshot.writable || customHours === undefined || customHours === current}
+                onClick={() => { if (customHours !== undefined) void save(customHours) }}
+              >
+                {saving ? t('settings.retentionSaving') : t('settings.retentionApply')}
+              </Button>
+            </div>
+            {touched && customHours === undefined && <span className={styles.validation}>{t('settings.retentionInvalid')}</span>}
+          </div>
+        )}
       </div>
     </div>
   )

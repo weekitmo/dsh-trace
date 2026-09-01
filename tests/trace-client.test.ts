@@ -13,6 +13,7 @@ test('accepts complete trace RPC values', () => {
     attempt: full.attempt,
     startedAt: full.startedAt,
     completedAt: full.completedAt,
+    expiresAt: full.startedAt + 24 * 60 * 60 * 1000,
     durationMs: full.durationMs,
     provider: full.provider,
     model: full.model,
