@@ -1,5 +1,8 @@
 # dsh-trace
 
+> [!IMPORTANT]
+> `dsh-trace` 已迁移至 [`weekitmo/oh-my-dsh-plugins`](https://github.com/weekitmo/oh-my-dsh-plugins)。本仓库不再维护；后续开发、Issue、Release 和安装请使用 monorepo 中的 [`@weekit/dsh-trace`](https://github.com/weekitmo/oh-my-dsh-plugins/tree/main/plugins/dsh-trace)。
+
 `dsh-trace` 是一个面向 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 Web 插件，为轨迹旁边增加 **请求追踪** Tab，把大模型请求从“黑盒调用”变成可检查的完整 HTTP 交换记录。
 
 插件当前针对 DSH `0.1.2-alpha.2` 开发，界面沿用 DSH 的设计 Token，支持浅色、深色、跟随系统主题，以及桌面端和移动端布局。
